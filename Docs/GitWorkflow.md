@@ -1,0 +1,22 @@
+# Git workflow
+
+DrsTestProject follows [`Conventions/GitWorkflow.md`](Conventions/GitWorkflow.md), and adds:
+
+## Scopes
+
+| Scope | Area |
+|---|---|
+| `config`, `content` | `Config/` and `Content/` |
+| `metaxr` | The `Plugins/MetaXR` submodule |
+
+## Commits
+
+- Commits made before 2026-11-11 have no type prefix. Leave them as they are.
+
+## Breaking changes
+
+- The project follows DrsFramework's version (see `Plugins/DrsFramework/Docs/GitWorkflow.md`).
+
+## Merging
+
+- The MetaXR fork takes Meta's releases into its `drs` branch with a merge commit, not a squash; see "The MetaXR fork" in [`CLAUDE.md`](../CLAUDE.md).

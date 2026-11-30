@@ -5,3 +5,7 @@
 	path = Plugins/MetaXR
 	url = https://github.com/DrStevenWright/MetaXR.git
 	branch = drs
+[submodule "Docs/Conventions"]
+	path = Docs/Conventions
+	url = https://github.com/DrStevenWright/DevConventions.git
+	branch = main
