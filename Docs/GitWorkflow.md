@@ -1,6 +1,6 @@
 # Git workflow
 
-DrsTestProject follows [`Conventions/GitWorkflow.md`](Conventions/GitWorkflow.md), and adds:
+DrsXrTestProject follows [`Conventions/GitWorkflow.md`](Conventions/GitWorkflow.md), and adds:
 
 ## Scopes
 

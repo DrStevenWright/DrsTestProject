@@ -5,7 +5,7 @@
 	"Description": "Development and test project for DrsXrFramework.",
 	"Modules": [
 		{
-			"Name": "DrsTestProject",
+			"Name": "DrsXrTestProject",
 			"Type": "Runtime",
 			"LoadingPhase": "Default"
 		}
