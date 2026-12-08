@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "",
-	"Description": "Development and test project for DrsFramework.",
+	"Description": "Development and test project for DrsXrFramework.",
 	"Modules": [
 		{
 			"Name": "DrsTestProject",
