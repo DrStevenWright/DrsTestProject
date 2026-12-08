@@ -3,7 +3,7 @@
 The development and test environment for [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),
 on Unreal Engine 5.8. It holds test content and dev-only plugins (in `Plugins/Dev/`) that the
 framework itself must never depend on. DrsXrFramework development happens in this project's
-`Plugins/DrsFramework` submodule.
+`Plugins/DrsXrFramework` submodule.
 
 ## Getting started
 
@@ -12,7 +12,7 @@ Requires Unreal Engine 5.8 (launcher install, or a registered source build such 
 ```
 git clone --recurse-submodules https://github.com/DrStevenWright/DrsTestProject.git
 cd DrsTestProject
-powershell -ExecutionPolicy Bypass -File Plugins/DrsFramework/Tools/Bootstrap.ps1 -Build
+powershell -ExecutionPolicy Bypass -File Plugins/DrsXrFramework/Tools/Bootstrap.ps1 -Build
 ```
 
 Then open `DrsTestProject.uproject`.
