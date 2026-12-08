@@ -3,13 +3,13 @@
 using UnrealBuildTool;
 using System.Collections.Generic;
 
-public class DrsTestProjectEditorTarget : TargetRules
+public class DrsXrTestProjectEditorTarget : TargetRules
 {
-	public DrsTestProjectEditorTarget(TargetInfo Target) : base(Target)
+	public DrsXrTestProjectEditorTarget(TargetInfo Target) : base(Target)
 	{
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.V7;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Unreal5_8;
-		ExtraModuleNames.Add("DrsTestProject");
+		ExtraModuleNames.Add("DrsXrTestProject");
 	}
 }
