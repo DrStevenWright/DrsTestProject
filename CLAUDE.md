@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-DrsTestProject is the UE 5.8 host project for developing and testing **DrsXrFramework**, an XR framework (Meta Quest over Link and standalone Android), included as a submodule at `Plugins/DrsFramework`. Almost all real code is there; this repo holds test content (`Content/Maps/DrsTestMap`), config and an empty game module. **For the framework's architecture and layer rules, see `Plugins/DrsFramework/CLAUDE.md`.**
+DrsTestProject is the UE 5.8 host project for developing and testing **DrsXrFramework**, an XR framework (Meta Quest over Link and standalone Android), included as a submodule at `Plugins/DrsXrFramework`. Almost all real code is there; this repo holds test content (`Content/Maps/DrsTestMap`), config and an empty game module. **For the framework's architecture and layer rules, see `Plugins/DrsXrFramework/CLAUDE.md`.**
 
 - `Plugins/MetaXR` is the private MetaXR fork, a submodule on its `drs` branch ([DrStevenWright/MetaXR](https://github.com/DrStevenWright/MetaXR)). Clones without access don't fetch it, and everything builds and runs without it. The `.uproject` lists `OculusXR` disabled by default (enable it there or in the editor's Plugins window) and `Optional`, so an enabled entry is skipped when the fork is missing. It is integrated with DrsXrFramework's XR arbiter, so its modules load only when the arbiter picks Meta. DrsXrFramework must never depend on it.
 - `Plugins/Dev/` holds dev-only plugins, such as MCP tooling. **DrsXrFramework must never depend on anything in `Plugins/Dev/` or on this project.**
@@ -16,7 +16,7 @@ DrsTestProject is the UE 5.8 host project for developing and testing **DrsXrFram
 From the project root in PowerShell. Bootstrap fetches submodules, finds the engine from `EngineAssociation` (launcher install or registered source build), generates project files and builds `DrsTestProjectEditor` Win64 Development. Options: `-EngineDir <path>`, `-SkipSubmodules`, `-ProjectFile <path>`.
 
 ```
-powershell -ExecutionPolicy Bypass -File Plugins/DrsFramework/Tools/Bootstrap.ps1 -Build
+powershell -ExecutionPolicy Bypass -File Plugins/DrsXrFramework/Tools/Bootstrap.ps1 -Build
 ```
 
 To rebuild without regenerating project files:
@@ -25,7 +25,7 @@ To rebuild without regenerating project files:
 & "<EngineDir>\Engine\Build\BatchFiles\Build.bat" DrsTestProjectEditor Win64 Development -Project="<root>\DrsTestProject.uproject" -WaitMutex
 ```
 
-The framework's test and layer-check commands are under Commands in `Plugins/DrsFramework/CLAUDE.md`; use `DrsTestProject.uproject` as the host, and run the checks inside `Plugins/DrsFramework`.
+The framework's test and layer-check commands are under Commands in `Plugins/DrsXrFramework/CLAUDE.md`; use `DrsTestProject.uproject` as the host, and run the checks inside `Plugins/DrsXrFramework`.
 
 ## Conventions
 
@@ -48,7 +48,7 @@ To upgrade: import the release onto `main` and tag it, merge the tag into `drs`,
 With DrsXrFramework:
 
 - The fork never loads OVRPlugin (a `DRS:` patch in `FOculusXRHMDModule::PreInit`), since it runs on Epic's OpenXR only (`XrApi=NativeOpenXR`).
-- `OculusXRShaders` is its unarbitrated module that maps its shader directory (see "Vendor shaders" in `Plugins/DrsFramework/Platform/DrsXrPlatform/CLAUDE.md`).
+- `OculusXRShaders` is its unarbitrated module that maps its shader directory (see "Vendor shaders" in `Plugins/DrsXrFramework/Platform/DrsXrPlatform/CLAUDE.md`).
 - It doesn't set the Android manifest entries that DrsXrPlatform's `DrsXrPlatform_UPL.xml` adds.
 
 ## Tooling

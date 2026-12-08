@@ -1,5 +1,5 @@
-[submodule "Plugins/DrsFramework"]
-	path = Plugins/DrsFramework
+[submodule "Plugins/DrsXrFramework"]
+	path = Plugins/DrsXrFramework
 	url = https://github.com/DrStevenWright/DrsXrFramework.git
 [submodule "Plugins/MetaXR"]
 	path = Plugins/MetaXR
