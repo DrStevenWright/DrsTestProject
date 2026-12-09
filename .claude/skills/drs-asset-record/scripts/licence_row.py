@@ -1,0 +1,42 @@
+# Copyright (c) 2026 Steven Wright. Licensed under the MIT License.
+"""Add or replace an asset's row in DrsXrTestContent's Licences.md, from Fetch's info.json.
+
+    python -I licence_row.py <info.json> <Asset> [--licences <Licences.md>]
+
+The row names the asset's folder and the UE assets in it, the source page, the authors,
+the licence, the download date and, for CC-BY, the credit line. A row for the same
+source page is replaced, so re-running is safe.
+"""
+import argparse
+import json
+import pathlib
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("info")
+    parser.add_argument("asset")
+    parser.add_argument("--licences")
+    parser.add_argument("--assets", nargs="*", help="UE asset names; default SM_, T_ _D/_N/_ARM")
+    args = parser.parse_args()
+
+    info = json.loads(pathlib.Path(args.info).read_text(encoding="utf-8"))
+    drs = info["drs"]
+    project_root = pathlib.Path(__file__).resolve().parents[4]
+    licences = pathlib.Path(args.licences) if args.licences else project_root / "Plugins/DrsXrTestContent/Licences.md"
+
+    names = args.assets or [f"SM_{args.asset}", f"T_{args.asset}_D", "_N", "_ARM"]
+    ue_assets = f"`Props/{args.asset}`: " + ", ".join(f"`{n}`" for n in names)
+    authors = ", ".join(info.get("authors", {}))
+    credit = "None needed" if drs["licence"] == "CC0" else f"\"{info.get('name')}\" by {authors}, {drs['source']}, {drs['licence']}"
+    row = f"| {ue_assets} | [{drs['source']}: {info.get('name')}]({drs['page']}) | {authors} | {drs['licence']} | {drs['downloaded']} | {credit} |"
+
+    lines = licences.read_text(encoding="utf-8").splitlines()
+    kept = [l for l in lines if f"]({drs['page']})" not in l]
+    kept.append(row)
+    licences.write_text("\n".join(kept) + "\n", encoding="utf-8")
+    print(row)
+
+
+if __name__ == "__main__":
+    main()

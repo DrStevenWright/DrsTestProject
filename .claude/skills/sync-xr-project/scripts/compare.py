@@ -18,6 +18,7 @@ changes that were applied but not yet committed.
 import argparse
 import difflib
 import fnmatch
+import hashlib
 import json
 import re
 import subprocess
@@ -63,7 +64,9 @@ def worktree_tree(repo):
 def worktree_blob(repo, path):
     data = (Path(repo) / path).read_bytes()
     if b"\0" in data:
-        return None, False
+        # Committed binaries are LFS pointers, so compare the file as the pointer it would make.
+        pointer = f"version https://git-lfs.github.com/spec/v1\noid sha256:{hashlib.sha256(data).hexdigest()}\nsize {len(data)}\n"
+        return pointer, False
     return data.decode("utf-8", errors="replace"), b"\r\n" in data
 
 

@@ -2,14 +2,12 @@
   "comment": "Expected differences between DrsXrTestProject and DrsXrProject. Keep replace text to whole lines (end with a newline) or unique phrases, so a changed value shows as drift rather than being half-replaced. Text rules are written in their renamed form, since the rename runs first. A rule that no longer matches lets the difference show as drift, which is the cue to update this file.",
   "rename": [["DrsXrTestProject", "DrsXrProject"]],
   "skipPaths": [
-    {"glob": "Content/**", "why": "project content; the test map and materials stay in the test project"},
     {"glob": ".claude/**", "why": "Claude Code settings and skills for the test project"},
     {"glob": ".mcp.json", "why": "MCP tooling"},
     {"glob": "Config/UETestTool.ini", "why": "test-tool settings"}
   ],
   "files": {
     "Config/DefaultEngine.ini": [
-      {"kind": "replace", "test": "/Game/Maps/DrsTestMap.DrsTestMap", "xr": "/Game/Maps/DrsDefaultMap.DrsDefaultMap", "why": "each project's own startup map"},
       {"kind": "replace", "test": "PackageName=com.drs.xrtest\n", "xr": "PackageName=com.drs.xr\n", "why": "Android package name"},
       {"kind": "ignore", "regex": "(?m)^SecurityToken=.*\\n", "why": "per-project security token"}
     ],
@@ -24,7 +22,6 @@
     ],
     "CLAUDE.md": [
       {"kind": "replace", "test": "is the UE 5.8 host project for developing and testing **DrsXrFramework**", "xr": "is a UE 5.8 project built on **DrsXrFramework**", "why": "project description"},
-      {"kind": "replace", "test": "this repo holds test content (`Content/Maps/DrsTestMap`), config", "xr": "this repo holds content, config", "why": "test content"},
       {"kind": "testOnly", "regex": "(?m)^- \\*\\*DrsXrFramework must never depend on this project\\*\\*.*\\n", "why": "dev-only tooling"},
       {"kind": "testOnly", "regex": " The `\\.uproject` also enables the MCP editor plugins [^\\n]*?`GameFeatureData` assets\\.", "why": "MCP editor plugins"},
       {"kind": "testOnly", "regex": "(?ms)^## Tooling\\n.*?(?=^## |\\Z)", "why": "MCP tooling section"}
