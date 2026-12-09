@@ -291,6 +291,7 @@ def main():
     print("\n".join(f"- {p}" for p in inStep) or "- none")
 
     print(f"\nSuggested trailer for the DrsXrProject commit that takes this sync:\n{TRAILER}: DrsXrTestProject@{to[:7]}")
+    print("Put it in the PR description too: the squash merge makes that the commit message on main.")
 
 
 if __name__ == "__main__":
