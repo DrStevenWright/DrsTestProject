@@ -1,8 +1,8 @@
 # DrsXrTestProject
 
 The development and test environment for [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),
-on Unreal Engine 5.8. It holds test content and dev-only plugins (in `Plugins/Dev/`) that the
-framework itself must never depend on. DrsXrFramework development happens in this project's
+on Unreal Engine 5.8. It holds test content and dev-only tooling that the framework itself
+must never depend on. DrsXrFramework development happens in this project's
 `Plugins/DrsXrFramework` submodule.
 
 ## Getting started
