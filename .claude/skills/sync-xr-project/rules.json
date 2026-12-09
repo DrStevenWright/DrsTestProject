@@ -3,7 +3,6 @@
   "rename": [["DrsXrTestProject", "DrsXrProject"]],
   "skipPaths": [
     {"glob": "Content/**", "why": "project content; the test map and materials stay in the test project"},
-    {"glob": "Plugins/Dev/**", "why": "dev-only MCP tooling"},
     {"glob": ".claude/**", "why": "Claude Code settings and skills for the test project"},
     {"glob": ".mcp.json", "why": "MCP tooling"},
     {"glob": "Config/UETestTool.ini", "why": "test-tool settings"}
@@ -26,12 +25,12 @@
     "CLAUDE.md": [
       {"kind": "replace", "test": "is the UE 5.8 host project for developing and testing **DrsXrFramework**", "xr": "is a UE 5.8 project built on **DrsXrFramework**", "why": "project description"},
       {"kind": "replace", "test": "this repo holds test content (`Content/Maps/DrsTestMap`), config", "xr": "this repo holds content, config", "why": "test content"},
-      {"kind": "testOnly", "regex": "(?m)^- `Plugins/Dev/`.*\\n", "why": "dev-only tooling"},
+      {"kind": "testOnly", "regex": "(?m)^- \\*\\*DrsXrFramework must never depend on this project\\*\\*.*\\n", "why": "dev-only tooling"},
       {"kind": "testOnly", "regex": " The `\\.uproject` also enables the MCP editor plugins [^\\n]*?`GameFeatureData` assets\\.", "why": "MCP editor plugins"},
       {"kind": "testOnly", "regex": "(?ms)^## Tooling\\n.*?(?=^## |\\Z)", "why": "MCP tooling section"}
     ],
     "README.md": [
-      {"kind": "replace", "test": "The development and test environment for [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),\non Unreal Engine 5.8. It holds test content and dev-only plugins (in `Plugins/Dev/`) that the\nframework itself must never depend on. DrsXrFramework development happens in this project's\n`Plugins/DrsXrFramework` submodule.", "xr": "An XR project built on [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),\non Unreal Engine 5.8. The framework is included as the `Plugins/DrsXrFramework` submodule.", "why": "project introduction"}
+      {"kind": "replace", "test": "The development and test environment for [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),\non Unreal Engine 5.8. It holds test content and dev-only tooling that the framework itself\nmust never depend on. DrsXrFramework development happens in this project's\n`Plugins/DrsXrFramework` submodule.", "xr": "An XR project built on [DrsXrFramework](https://github.com/DrStevenWright/DrsXrFramework),\non Unreal Engine 5.8. The framework is included as the `Plugins/DrsXrFramework` submodule.", "why": "project introduction"}
     ],
     "Docs/GitWorkflow.md": [
       {"kind": "testOnly", "regex": "(?ms)^## Commits\\n.*?(?=^## |\\Z)", "why": "the test project's own commit history"}
