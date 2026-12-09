@@ -19,4 +19,4 @@ DrsXrTestProject follows [`Conventions/GitWorkflow.md`](Conventions/GitWorkflow.
 
 ## Merging
 
-- The MetaXR fork takes Meta's releases into its `drs` branch with a merge commit, not a squash; see "The MetaXR fork" in [`CLAUDE.md`](../CLAUDE.md).
+- The MetaXR fork takes Meta's releases into its `drs` branch with a merge commit, not a squash; see [`Plugins/MetaXR/README.md`](../Plugins/MetaXR/README.md).

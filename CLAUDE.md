@@ -9,7 +9,7 @@ DrsXrTestProject is the UE 5.8 host project for developing and testing **DrsXrFr
 - `Plugins/MetaXR` is the private MetaXR fork, a submodule on its `drs` branch ([DrStevenWright/MetaXR](https://github.com/DrStevenWright/MetaXR)). Clones without access don't fetch it, and everything builds and runs without it. The `.uproject` lists `OculusXR` disabled by default (enable it there or in the editor's Plugins window) and `Optional`, so an enabled entry is skipped when the fork is missing. It is integrated with DrsXrFramework's XR arbiter, so its modules load only when the arbiter picks Meta. DrsXrFramework must never depend on it.
 - `Plugins/Dev/` holds dev-only plugins, such as MCP tooling. **DrsXrFramework must never depend on anything in `Plugins/Dev/` or on this project.**
 - The project enables only `DrsCore`, which enables the rest of the framework through its `.uplugin`. The `.uproject` also enables the MCP editor plugins (`ModelContextProtocol`, `AllToolsets`, `Terminal`), which bring in GameFeatures; that is why `DefaultGame.ini` scans `GameFeatureData` assets.
-- `Config/DefaultEngine.ini` sets `/DrsCore/BP_DrsGameMode` as the global game mode and `/DrsCore/BP_DrsGameInstance` as the game instance, and sets up XR rendering (forward shading, MSAA, instanced stereo / mobile multi-view, no Lumen, no virtual shadow maps) and Android/Quest packaging (arm64, Vulkan, SDK 32).
+- `Config/DefaultEngine.ini` sets `/DrsCore/BP_DrsGameMode` as the global game mode and `/DrsCore/BP_DrsGameInstance` as the game instance, and holds the XR rendering and Android/Quest packaging settings, with `Config/Android/AndroidEngine.ini`. Those follow `Plugins/DrsXrFramework/Docs/ProjectSettings.md`, which says which ones the framework needs; only the package and display names are this project's own.
 
 ## Commands
 
@@ -36,14 +36,7 @@ The shared conventions are [DevConventions](https://github.com/DrStevenWright/De
 
 ## The MetaXR fork
 
-Two lines of history:
-
-- `main` holds Meta's releases only, one commit per release, tagged with the version (`v1.209.0`). Binaries, Intermediate and source `.fbx` files are left out, and files are in plain git, not LFS.
-- `drs` is the fork, which the submodule tracks. Releases are merged into it from `main` with a merge commit, never squashed: a squash drops the link to the release, so the next upgrade would re-conflict on files already resolved. GitHub allows both squash and merge commits there, so pick per PR (rebase merging is off).
-
-Every change on `drs` carries a `DRS:` comment (`// DRS:` in code, `<!-- DRS: -->` in XML, `; DRS:` in ini files, a `DrsComment` key in the `.uplugin`), so searching for `DRS:` lists them; binary asset changes are tagged in their commit message. Patches reach `drs` through **squash-merged** PRs, one commit per patch. Don't reformat Meta's code.
-
-To upgrade: import the release onto `main` and tag it, merge the tag into `drs`, then update the submodule pointer here. Conflicts appear only where a `DRS:` patch meets Meta's changes. After a merge, check the `.uplugin`: every new module needs `LoadingPhase` `None` and its real phase in `ArbitratedLoadingPhase`.
+How the fork is kept (its `main` and `drs` branches, `DRS:` patches and Meta upgrades) is in [`Plugins/MetaXR/README.md`](Plugins/MetaXR/README.md). In short: every change on `drs` carries a `DRS:` comment, patches are squash merged, and Meta's releases are merged with a merge commit; after an upgrade, update the submodule pointer here.
 
 With DrsXrFramework:
 
