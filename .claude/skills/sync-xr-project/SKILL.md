@@ -51,7 +51,7 @@ python -I .claude/skills/sync-xr-project/scripts/compare.py [--from SHA | --sinc
    - what is still waiting on an answer
    - the suggested `Synced-From:` trailer for the user's commit message
 
-   The user commits it themself.
+   The user commits it themself. DrsXrProject is squash-merged, so the trailer must also be in the PR description, which becomes the commit message on `main`. With nothing to carry, an empty commit (`--allow-empty`) can hold it.
 
 ## Keeping rules.json right
 
