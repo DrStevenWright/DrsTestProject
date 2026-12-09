@@ -9,3 +9,6 @@
 	path = Docs/Conventions
 	url = https://github.com/DrStevenWright/DevConventions.git
 	branch = main
+[submodule "Plugins/DrsXrTestContent"]
+	path = Plugins/DrsXrTestContent
+	url = https://github.com/DrStevenWright/DrsXrTestContent.git

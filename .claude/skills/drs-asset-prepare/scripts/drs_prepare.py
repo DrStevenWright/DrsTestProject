@@ -1,0 +1,222 @@
+# Copyright (c) 2026 Steven Wright. Licensed under the MIT License.
+"""Editor-side helpers for preparing a fetched asset in DrsXrTestContent.
+
+Runs inside Unreal Editor's Python. Load it with:
+
+    import sys, importlib
+    sys.path.append("<project>/.claude/skills/drs-asset-prepare/scripts")
+    import drs_prepare; importlib.reload(drs_prepare)
+
+Every function works on one asset folder, /DrsXrTestContent/Props/<Asset>, and
+leaves its assets saved.
+"""
+import unreal
+
+CONTENT_ROOT = "/DrsXrTestContent"
+MASTER_PATH = CONTENT_ROOT + "/Materials/M_Prop"
+LOD_TRIANGLE_THRESHOLD = 2000  # Below this, LODs gain nothing.
+QUEST_TEXTURE_MAX = 2048
+
+EAL = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+
+
+def asset_folder(asset_name):
+    return f"{CONTENT_ROOT}/Props/{asset_name}"
+
+
+def _import(tasks):
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+
+
+def _task(filename, dest, name=None):
+    t = unreal.AssetImportTask()
+    t.filename = filename
+    t.destination_path = dest
+    if name:
+        t.destination_name = name
+    t.automated = True
+    t.replace_existing = True
+    t.save = False
+    return t
+
+
+def import_mesh(source_file, asset_name):
+    """Import a glTF or FBX mesh as SM_<asset_name>, without Interchange's materials and textures.
+
+    Interchange imports into a subfolder named after the file, with its own material and
+    textures; the mesh is moved out and the rest deleted, since the asset gets an instance
+    of the shared master instead. Nanite is turned off.
+    """
+    folder = asset_folder(asset_name)
+    task = _task(source_file, folder)
+    _import([task])
+    meshes = [p for p in task.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
+    if len(meshes) != 1:
+        raise RuntimeError(f"expected one static mesh, got {meshes}; combine the meshes in the source first")
+    sm_path = f"{folder}/SM_{asset_name}"
+    imported_mesh = meshes[0].split(".")[0]
+    if EAL.does_asset_exist(sm_path):
+        EAL.delete_asset(sm_path)
+    EAL.rename_asset(imported_mesh, sm_path)
+    for p in task.imported_object_paths:
+        path = p.split(".")[0]
+        if path != imported_mesh and EAL.does_asset_exist(path):
+            EAL.delete_asset(path)
+    # Interchange's subfolder, named after the file, is empty now.
+    subfolder = f"{folder}/{imported_mesh[len(folder) + 1:].split('/')[0]}"
+    if subfolder != folder and EAL.does_directory_exist(subfolder):
+        EAL.delete_directory(subfolder)
+    sm = unreal.load_asset(sm_path)
+    _set_nanite(sm, False)
+    EAL.save_loaded_asset(sm, False)
+    return sm
+
+
+def _set_nanite(sm, enabled):
+    ns = sm.get_editor_property("nanite_settings")
+    ns.enabled = enabled
+    sm.set_editor_property("nanite_settings", ns)
+
+
+def load_mesh(asset_name):
+    return unreal.load_asset(f"{asset_folder(asset_name)}/SM_{asset_name}")
+
+
+def vertex_heights(asset_name, places=1):
+    """The mesh's distinct vertex heights in cm, to find where its parts start and end."""
+    md = load_mesh(asset_name).get_static_mesh_description(0)
+    return sorted({round(md.get_vertex_position(unreal.VertexID(i)).z, places) for i in range(md.get_vertex_count())})
+
+
+def footprints(asset_name, below_cm=1.0):
+    """The x/y extent of the vertices below a height, per quadrant: where legs or feet stand."""
+    md = load_mesh(asset_name).get_static_mesh_description(0)
+    pts = [md.get_vertex_position(unreal.VertexID(i)) for i in range(md.get_vertex_count())]
+    out = {}
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            q = [p for p in pts if p.z < below_cm and p.x * sx > 0 and p.y * sy > 0]
+            if q:
+                out[(sx, sy)] = (min(p.x for p in q), max(p.x for p in q), min(p.y for p in q), max(p.y for p in q))
+    return out
+
+
+def raise_above(asset_name, above_cm, by_cm):
+    """Move every vertex above a height up, stretching what crosses it, such as a table's legs.
+
+    Changes the source model, so a rebuild keeps it. Returns the new bounds.
+    """
+    sm = load_mesh(asset_name)
+    md = sm.get_static_mesh_description(0)
+    for i in range(md.get_vertex_count()):
+        vid = unreal.VertexID(i)
+        if md.is_vertex_valid(vid):
+            p = md.get_vertex_position(vid)
+            if p.z > above_cm:
+                md.set_vertex_position(vid, unreal.Vector(p.x, p.y, p.z + by_cm))
+    sm.build_from_static_mesh_descriptions([md])
+    EAL.save_loaded_asset(sm, False)
+    return bounds(asset_name)
+
+
+def bounds(asset_name):
+    b = load_mesh(asset_name).get_bounding_box()
+    return [round(v, 2) for v in (b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z)]
+
+
+def set_box_collision(asset_name, boxes):
+    """Replace the mesh's simple collision with aligned boxes, each ((cx, cy, cz), (sx, sy, sz)) in cm."""
+    sm = load_mesh(asset_name)
+    dm = unreal.DynamicMesh()
+    po = unreal.GeometryScriptPrimitiveOptions()
+    for (cx, cy, cz), (sx, sy, sz) in boxes:
+        unreal.GeometryScript_Primitives.append_box(
+            dm, po, unreal.Transform(location=unreal.Vector(cx, cy, cz - sz / 2)), sx, sy, sz, 0, 0, 0,
+            unreal.GeometryScriptPrimitiveOriginMode.BASE)
+    opts = unreal.GeometryScriptCollisionFromMeshOptions()
+    opts.method = unreal.GeometryScriptCollisionGenerationMethod.ALIGNED_BOXES
+    opts.max_shape_count = len(boxes)
+    col = unreal.GeometryScript_Collision.generate_collision_from_mesh(dm, opts)
+    unreal.GeometryScript_Collision.set_simple_collision_of_static_mesh(col, sm, unreal.GeometryScriptSetSimpleCollisionOptions())
+    EAL.save_loaded_asset(sm, False)
+    return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm)
+
+
+def import_textures(asset_name, base_color=None, normal=None, arm=None):
+    """Import T_<asset>_D, _N and _ARM with the settings Quest needs. Pass the files that exist.
+
+    The normal map must use DirectX green. ARM packs ambient occlusion, roughness and metallic
+    into R, G and B, so it is linear with Masks compression.
+    """
+    folder = asset_folder(asset_name)
+    spec = [("_D", base_color), ("_N", normal), ("_ARM", arm)]
+    _import([_task(f, folder, f"T_{asset_name}{s}") for s, f in spec if f])
+    out = {}
+    for suffix, f in spec:
+        if not f:
+            continue
+        t = unreal.load_asset(f"{folder}/T_{asset_name}{suffix}")
+        if suffix == "_N":
+            t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+            t.set_editor_property("srgb", False)
+            t.set_editor_property("flip_green_channel", False)
+        elif suffix == "_ARM":
+            t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
+            t.set_editor_property("srgb", False)
+        t.set_editor_property("max_texture_size", QUEST_TEXTURE_MAX)
+        EAL.save_loaded_asset(t, False)
+        out[suffix] = t
+    return out
+
+
+def ensure_master():
+    """The shared master for props, M_Prop: BaseColor, Normal and ARM texture parameters, one-sided."""
+    if EAL.does_asset_exist(MASTER_PATH):
+        return unreal.load_asset(MASTER_PATH)
+    raise RuntimeError(
+        f"{MASTER_PATH} is missing. It was made by hand for the pilot; restore it from git "
+        "rather than rebuilding it, so instances keep their parent.")
+
+
+def make_instance(asset_name, textures):
+    """MI_<asset> of M_Prop with the asset's textures, assigned to every slot of the mesh."""
+    folder = asset_folder(asset_name)
+    path = f"{folder}/MI_{asset_name}"
+    if EAL.does_asset_exist(path):
+        mi = unreal.load_asset(path)
+    else:
+        mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            f"MI_{asset_name}", folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, ensure_master())
+    for param, suffix in (("BaseColor", "_D"), ("Normal", "_N"), ("ARM", "_ARM")):
+        if suffix in textures:
+            MEL.set_material_instance_texture_parameter_value(mi, param, textures[suffix])
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, False)
+    sm = load_mesh(asset_name)
+    for i in range(len(sm.static_materials)):
+        sm.set_material(i, mi)
+    EAL.save_loaded_asset(sm, False)
+    return mi
+
+
+def report(asset_name):
+    """Editor counts for the budget check: size, triangles, LODs, sections, collision, textures."""
+    sm = load_mesh(asset_name)
+    b = bounds(asset_name)
+    tex = []
+    for a in EAL.list_assets(asset_folder(asset_name), True, False):
+        o = unreal.load_asset(a)
+        if isinstance(o, unreal.Texture2D):
+            tex.append((o.get_name(), o.blueprint_get_size_x(), o.blueprint_get_size_y(), str(o.get_editor_property("compression_settings"))))
+    return {
+        "size_cm": [round(b[3] - b[0], 1), round(b[4] - b[1], 1), round(b[5] - b[2], 1)],
+        "triangles_lod0": sm.get_num_triangles(0),
+        "lods": sm.get_num_lods(),
+        "lods_needed": sm.get_num_triangles(0) >= LOD_TRIANGLE_THRESHOLD,
+        "material_slots": len(sm.static_materials),
+        "nanite": sm.get_editor_property("nanite_settings").enabled,
+        "simple_collision_shapes": unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm),
+        "textures": tex,
+    }

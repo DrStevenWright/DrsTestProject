@@ -38,7 +38,7 @@ python -I .claude/skills/sync-xr-project/scripts/compare.py [--from SHA | --sinc
    - **unknown**: fetch inside the test project's submodule and run again.
 3. Sort every hunk, file and pointer into **carry**, **skip** or **ask**:
    - **Carry:** shared config (`DefaultEngine.ini`, `DefaultInput.ini`, `DefaultDeviceProfiles.ini`, `Android/AndroidEngine.ini`, other shared `Config/*.ini`); `.gitignore`, `.gitattributes` and `.gitmodules`; the shared text of `CLAUDE.md`, `README.md` and `Docs/GitWorkflow.md`; `Source/` module files; submodule bumps.
-   - **Skip:** test content, MCP tooling, `.claude/`, `UETestTool.ini`, the test map, and project identity (`ProjectID`, `SecurityToken`, `com.drs.xrtest`, names, descriptions).
+   - **Skip:** MCP tooling, `.claude/`, `UETestTool.ini`, and project identity (`ProjectID`, `SecurityToken`, `com.drs.xrtest`, names, descriptions).
    - **Ask:** anything the script labels ASK; a file that exists in only one project; a hunk that mixes shared and test-only text; anything unclear.
 4. Show the sorted plan and wait for a yes. In check mode, stop here.
 5. Apply the carried changes to DrsXrProject, and leave them **unstaged**:
