@@ -29,6 +29,7 @@ The rules are under Layout and Tiling in `Plugins/DrsXrTestContent/CLAUDE.md`. I
 - A material made for that object's own UVs goes there too, named for the object: `MI_<Asset>`, `T_<Asset>_D`, `_N`, `_ARM`.
 - A tiling material is shared: it goes in `/DrsXrTestContent/Materials/<Material>/`, named for the surface (`WoodFineBrown`), as `MI_<Material>` and `T_<Material>_D` and so on. Before importing one, check `Materials/` for a shared material that already fits.
 - Shared masters live in `/DrsXrTestContent/Materials/`. `M_Prop` takes `BaseColor`, `Normal` and `ARM` texture parameters (AO, roughness and metallic in R, G and B) and is one-sided. Use it for props with that texture set; a new kind of surface (glass, emissive, foliage) needs a new master, so ask first.
+- A sky goes in `/DrsXrTestContent/Skies/<Sky>/`, named for what it shows (`CountrysideDay`), as `T_<Sky>_Cube` and `MI_<Sky>` of `M_Sky`, the unlit sky master (`Cubemap`, `Rotation` in turns about Z, `Intensity`, and `HighlightStart`, where highlights start to fade to white on Quest, whose display without HDR would otherwise clip them).
 
 ## Steps
 
@@ -53,6 +54,15 @@ The rules are under Layout and Tiling in `Plugins/DrsXrTestContent/CLAUDE.md`. I
 9. **Show it:** take a thumbnail with `CaptureAssetImage` from the MCP EditorAppToolset.
    - The image comes back as base64 in a saved result file. Decode it to a PNG in the scratchpad, look at it, and tell the user what it shows.
    - Ask the user to approve the asset before Record.
+
+## Skies
+
+An HDRI from Fetch becomes a sky, not a prop:
+
+1. `cube = d.import_sky(<EXR or HDR>, "<Sky>")` imports it as the cube texture `T_<Sky>_Cube`, with the Skybox texture group.
+2. `d.make_sky_instance("<Sky>", cube)` makes `MI_<Sky>`.
+3. In the map, put `MI_<Sky>` on `/Engine/EngineSky/SM_SkySphere` at scale 10, with no shadow, no collision and a lightmap resolution override of 4, and add a static SkyLight that captures the scene.
+4. Aim the static sun at the HDRI's sun: capture views around the horizon to find it, then point the light the opposite way. `Rotation` on the instance turns the sky instead, when the sun must come from a set side.
 
 ## Placing it
 

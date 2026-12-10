@@ -228,6 +228,66 @@ def make_instance(asset_name, textures, material=None, slots=None, tile_size=Non
     return mi
 
 
+SKY_MASTER_PATH = CONTENT_ROOT + "/Materials/M_Sky"
+
+
+def sky_folder(sky_name):
+    return f"{CONTENT_ROOT}/Skies/{sky_name}"
+
+
+def import_sky(hdri_file, sky_name):
+    """Import an HDRI (EXR or HDR, long-lat) as the cube texture T_<sky>_Cube in Skies/<sky>/.
+
+    Interchange turns only .hdr into a cube by default, so the import widens that to .exr. A
+    re-import deletes the old cube first, since Interchange names the new one after the file;
+    make_sky_instance then points MI_<sky> at the new one.
+    """
+    folder = sky_folder(sky_name)
+    path = f"{folder}/T_{sky_name}_Cube"
+    if EAL.does_asset_exist(path):
+        EAL.delete_asset(path)
+    pipeline = unreal.InterchangeGenericTexturePipeline()
+    pipeline.set_editor_property("file_extensions_to_import_as_long_lat_cubemap", ["hdr", "exr"])
+    params = unreal.ImportAssetParameters()
+    params.is_automated = True
+    params.replace_existing = True
+    params.set_editor_property("override_pipelines", [unreal.SoftObjectPath(pipeline.get_path_name())])
+    source = unreal.InterchangeManager.create_source_data(hdri_file)
+    imported = unreal.InterchangeManager.get_interchange_manager_scripted().import_asset(folder, source, params)
+    if not imported:
+        raise RuntimeError(f"could not import {hdri_file}")
+    first = imported[0].get_path_name().split(".")[0]
+    if first != path:
+        EAL.rename_asset(first, path)
+    cube = unreal.load_asset(path)
+    if not isinstance(cube, unreal.TextureCube):
+        raise RuntimeError(f"{path} imported as {type(cube).__name__}, not a cube")
+    cube.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_SKYBOX)
+    cube.set_editor_property("max_texture_size", QUEST_TEXTURE_MAX)  # per cube face
+    EAL.save_loaded_asset(cube, False)
+    return cube
+
+
+def make_sky_instance(sky_name, cube, rotation=0.0, intensity=1.0):
+    """MI_<sky> of M_Sky, the unlit sky master: Cubemap, Rotation (turns about Z) and Intensity.
+
+    M_Sky was made once in the editor; like M_Prop, restore it from git if it goes missing.
+    """
+    if not EAL.does_asset_exist(SKY_MASTER_PATH):
+        raise RuntimeError(f"{SKY_MASTER_PATH} is missing; restore it from git.")
+    folder, name = sky_folder(sky_name), f"MI_{sky_name}"
+    path = f"{folder}/{name}"
+    mi = unreal.load_asset(path) if EAL.does_asset_exist(path) else unreal.AssetToolsHelpers.get_asset_tools(
+        ).create_asset(name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, unreal.load_asset(SKY_MASTER_PATH))
+    MEL.set_material_instance_texture_parameter_value(mi, "Cubemap", cube)
+    MEL.set_material_instance_scalar_parameter_value(mi, "Rotation", rotation)
+    MEL.set_material_instance_scalar_parameter_value(mi, "Intensity", intensity)
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, False)
+    return mi
+
+
 def report(asset_name):
     """Editor counts for the budget check: size, triangles, LODs, sections, collision, textures."""
     sm = load_mesh(asset_name)

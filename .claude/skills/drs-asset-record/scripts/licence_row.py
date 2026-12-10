@@ -20,6 +20,8 @@ def main():
     parser.add_argument("--assets", nargs="*", help="UE asset names; default SM_, T_ _D/_N/_ARM")
     parser.add_argument("--material", action="store_true",
                         help="a shared material: the folder is Materials/<Asset> and the default names are its textures")
+    parser.add_argument("--sky", action="store_true",
+                        help="a sky: the folder is Skies/<Asset> and the default name is its cube texture")
     args = parser.parse_args()
 
     info = json.loads(pathlib.Path(args.info).read_text(encoding="utf-8"))
@@ -27,7 +29,9 @@ def main():
     project_root = pathlib.Path(__file__).resolve().parents[4]
     licences = pathlib.Path(args.licences) if args.licences else project_root / "Plugins/DrsXrTestContent/Licences.md"
 
-    if args.material:
+    if args.sky:
+        folder, default = f"Skies/{args.asset}", [f"T_{args.asset}_Cube"]
+    elif args.material:
         folder, default = f"Materials/{args.asset}", [f"T_{args.asset}_D", "_N", "_ARM"]
     else:
         folder, default = f"Props/{args.asset}", [f"SM_{args.asset}", f"T_{args.asset}_D", "_N", "_ARM"]

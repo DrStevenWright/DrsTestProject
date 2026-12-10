@@ -41,6 +41,7 @@ python -I .claude/skills/drs-asset-fetch/scripts/fetch_ambientcg.py <asset id> [
 - Skips the OpenGL normal map and the files for other tools (USD, MaterialX, Blender, Godot).
 - Packs ambient occlusion, roughness and metalness into `<id>_<res>_ARM.png` (R, G and B), the layout the plugin's masters read. A set without AO or metalness gets plain white or black there. The separate maps stay as they came.
 - Packing needs Pillow (`python -m pip install --user Pillow`). The script finds it in the user's packages even under `-I`.
+- An HDRI comes as an EXR, with a tone-mapped JPG preview beside it. Fetch skies at `--res 4K`, since a sky fills the view and 2K looks soft.
 - Writes `info.json` with the same `drs` section as Poly Haven's.
 - Re-running at the same resolution downloads nothing.
 
