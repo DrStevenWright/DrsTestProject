@@ -19,8 +19,10 @@ The default range starts at the last sync. That is the newest DrsXrProject commi
 Run it from the test project's root (`--xr` if DrsXrProject is not its sibling):
 
 ```
-python -I .claude/skills/sync-xr-project/scripts/compare.py [--from SHA | --since DATE | --pr N] [--to REV]
+python -I .claude/skills/sync-xr-project/scripts/compare.py [--from SHA | --since DATE | --pr N] [--to REV] [-v]
 ```
+
+Its output is short: one line each for the range, pointers out of step and the counts, plus a diff per drifting file. `-v` adds the commits, uncommitted, in-step and skipped files.
 
 ## Modes
 
@@ -45,13 +47,12 @@ python -I .claude/skills/sync-xr-project/scripts/compare.py [--from SHA | --sinc
    - **Text:** edit the files to match the script's `expected` side for each carried hunk. Keep each file's own line endings. Never apply DrsXrProject-only identity text from the test project.
    - **Submodule bump:** `git -C <DrsXrProject>/<submodule> fetch`, then `checkout <sha>`. Never `git add`, `git apply --index` or `--3way`.
 6. Run the script again with `--worktree`, which reads DrsXrProject's uncommitted files, and confirm that the carried drift is gone.
-7. Report:
+7. Report in a few lines, without repeating the script's output or listing skipped files:
    - what was carried
-   - what was skipped and why (the script's skipped and already-in-step lists, plus your own skips)
-   - what is still waiting on an answer
-   - the suggested `Synced-From:` trailer for the user's commit message
+   - anything you skipped on your own judgement, and anything waiting on an answer
+   - the `Synced-From:` trailer, for both the commit and the PR description (DrsXrProject is squash-merged). With nothing to carry, an empty commit (`--allow-empty`) can hold it.
 
-   The user commits it themself. DrsXrProject is squash-merged, so the trailer must also be in the PR description, which becomes the commit message on `main`. With nothing to carry, an empty commit (`--allow-empty`) can hold it.
+   The user commits it themself.
 
 ## Keeping rules.json right
 

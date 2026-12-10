@@ -2,6 +2,7 @@
   "comment": "Expected differences between DrsXrTestProject and DrsXrProject. Keep replace text to whole lines (end with a newline) or unique phrases, so a changed value shows as drift rather than being half-replaced. Text rules are written in their renamed form, since the rename runs first. A rule that no longer matches lets the difference show as drift, which is the cue to update this file.",
   "rename": [["DrsXrTestProject", "DrsXrProject"]],
   "skipPaths": [
+    {"glob": "Plugins/DrsXrTestContent", "why": "test content plugin, used only by the test project"},
     {"glob": ".claude/**", "why": "Claude Code settings and skills for the test project"},
     {"glob": ".mcp.json", "why": "MCP tooling"},
     {"glob": "Config/UETestTool.ini", "why": "test-tool settings"}
@@ -20,7 +21,11 @@
       {"kind": "replace", "test": "\"Description\": \"Development and test project for DrsXrFramework.\"", "xr": "\"Description\": \"XR project built on DrsXrFramework.\"", "why": "project description"},
       {"kind": "testOnly", "regex": ",\\n\\t\\t\\{\\n\\t\\t\\t\"Name\": \"(ModelContextProtocol|AllToolsets|Terminal)\",\\n\\t\\t\\t\"Enabled\": true\\n\\t\\t\\}", "why": "MCP editor plugins"}
     ],
+    ".gitmodules": [
+      {"kind": "testOnly", "regex": "\\[submodule \"Plugins/DrsXrTestContent\"\\]\\n(\\t[^\\n]*\\n)*", "why": "test content plugin"}
+    ],
     "CLAUDE.md": [
+      {"kind": "testOnly", "regex": "(?m)^- `Plugins/DrsXrTestContent`.*\\n", "why": "test content plugin"},
       {"kind": "replace", "test": "is the UE 5.8 host project for developing and testing **DrsXrFramework**", "xr": "is a UE 5.8 project built on **DrsXrFramework**", "why": "project description"},
       {"kind": "testOnly", "regex": "(?m)^- \\*\\*DrsXrFramework must never depend on this project\\*\\*.*\\n", "why": "dev-only tooling"},
       {"kind": "testOnly", "regex": " The `\\.uproject` also enables the MCP editor plugins [^\\n]*?`GameFeatureData` assets\\.", "why": "MCP editor plugins"},
