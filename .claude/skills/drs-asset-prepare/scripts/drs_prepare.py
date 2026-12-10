@@ -143,20 +143,32 @@ def set_box_collision(asset_name, boxes):
     return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm)
 
 
-def import_textures(asset_name, base_color=None, normal=None, arm=None):
-    """Import T_<asset>_D, _N and _ARM with the settings Quest needs. Pass the files that exist.
+def material_folder(material_name):
+    return f"{CONTENT_ROOT}/Materials/{material_name}"
+
+
+def _home(asset_name, material):
+    """(folder, name) for a material's assets: a shared material's own folder, or the object's."""
+    return (material_folder(material), material) if material else (asset_folder(asset_name), asset_name)
+
+
+def import_textures(asset_name, base_color=None, normal=None, arm=None, material=None):
+    """Import T_<name>_D, _N and _ARM with the settings Quest needs. Pass the files that exist.
 
     The normal map must use DirectX green. ARM packs ambient occlusion, roughness and metallic
-    into R, G and B, so it is linear with Masks compression.
+    into R, G and B, so it is linear with Masks compression. For a shared, tiling material,
+    pass material, named for the surface (such as "WoodFineBrown"): the textures then go in
+    Materials/<material>/ as T_<material>_D and so on. Without it they are the object's own,
+    in Props/<asset>/ as T_<asset>_D.
     """
-    folder = asset_folder(asset_name)
+    folder, name = _home(asset_name, material)
     spec = [("_D", base_color), ("_N", normal), ("_ARM", arm)]
-    _import([_task(f, folder, f"T_{asset_name}{s}") for s, f in spec if f])
+    _import([_task(f, folder, f"T_{name}{s}") for s, f in spec if f])
     out = {}
     for suffix, f in spec:
         if not f:
             continue
-        t = unreal.load_asset(f"{folder}/T_{asset_name}{suffix}")
+        t = unreal.load_asset(f"{folder}/T_{name}{suffix}")
         if suffix == "_N":
             t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
             t.set_editor_property("srgb", False)
@@ -179,24 +191,39 @@ def ensure_master():
         "rather than rebuilding it, so instances keep their parent.")
 
 
-def make_instance(asset_name, textures):
-    """MI_<asset> of M_Prop with the asset's textures, assigned to every slot of the mesh."""
-    folder = asset_folder(asset_name)
-    path = f"{folder}/MI_{asset_name}"
+def make_instance(asset_name, textures, material=None, slots=None, tile_size=None):
+    """An instance of M_Prop with the textures, assigned to the mesh's slots.
+
+    Without material it is MI_<asset>, the object's own, on every slot. With material it is the
+    shared MI_<material> in Materials/<material>/, on the named slots (all if none are named).
+    tile_size is the real-world size of one texture tile in metres, as the source publishes it;
+    it sets M_Prop's TileSize, for meshes with 1 UV unit per metre.
+    """
+    folder, base = _home(asset_name, material)
+    name = f"MI_{base}"
+    path = f"{folder}/{name}"
     if EAL.does_asset_exist(path):
         mi = unreal.load_asset(path)
     else:
         mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            f"MI_{asset_name}", folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+            name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, ensure_master())
     for param, suffix in (("BaseColor", "_D"), ("Normal", "_N"), ("ARM", "_ARM")):
         if suffix in textures:
             MEL.set_material_instance_texture_parameter_value(mi, param, textures[suffix])
+    if tile_size:
+        MEL.set_material_instance_scalar_parameter_value(mi, "TileSize", tile_size)
     MEL.update_material_instance(mi)
     EAL.save_loaded_asset(mi, False)
     sm = load_mesh(asset_name)
-    for i in range(len(sm.static_materials)):
-        sm.set_material(i, mi)
+    names = [str(m.material_slot_name) for m in sm.static_materials]
+    if slots:
+        missing = [s for s in slots if s not in names]
+        if missing:
+            raise RuntimeError(f"no material slots {missing}; the mesh has {names}")
+    for i, slot in enumerate(names):
+        if not slots or slot in slots:
+            sm.set_material(i, mi)
     EAL.save_loaded_asset(sm, False)
     return mi
 
@@ -205,11 +232,17 @@ def report(asset_name):
     """Editor counts for the budget check: size, triangles, LODs, sections, collision, textures."""
     sm = load_mesh(asset_name)
     b = bounds(asset_name)
-    tex = []
-    for a in EAL.list_assets(asset_folder(asset_name), True, False):
-        o = unreal.load_asset(a)
-        if isinstance(o, unreal.Texture2D):
-            tex.append((o.get_name(), o.blueprint_get_size_x(), o.blueprint_get_size_y(), str(o.get_editor_property("compression_settings"))))
+    # The textures the mesh's materials use, wherever they live (shared materials are elsewhere).
+    tex, seen = [], set()
+    for m in sm.static_materials:
+        mi = m.material_interface
+        if not isinstance(mi, unreal.MaterialInstanceConstant):
+            continue
+        for param in MEL.get_texture_parameter_names(mi.get_base_material()):
+            o = MEL.get_material_instance_texture_parameter_value(mi, param)
+            if o and o.get_path_name() not in seen:
+                seen.add(o.get_path_name())
+                tex.append((o.get_name(), o.blueprint_get_size_x(), o.blueprint_get_size_y(), str(o.get_editor_property("compression_settings"))))
     return {
         "size_cm": [round(b[3] - b[0], 1), round(b[4] - b[1], 1), round(b[5] - b[2], 1)],
         "triangles_lod0": sm.get_num_triangles(0),
@@ -218,5 +251,7 @@ def report(asset_name):
         "material_slots": len(sm.static_materials),
         "nanite": sm.get_editor_property("nanite_settings").enabled,
         "simple_collision_shapes": unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).get_simple_collision_count(sm),
+        "materials": {str(m.material_slot_name): m.material_interface.get_path_name() if m.material_interface else None
+                      for m in sm.static_materials},
         "textures": tex,
     }
