@@ -157,6 +157,7 @@ def main():
     parser.add_argument("--pr", help="use a squash-merged test-project PR (needs gh)")
     parser.add_argument("--to", default="HEAD", help="end of the test-project range (default HEAD)")
     parser.add_argument("--worktree", action="store_true", help="read DrsXrProject's working tree, not its HEAD")
+    parser.add_argument("--verbose", "-v", action="store_true", help="also list commits, uncommitted, in-step and skipped files")
     args = parser.parse_args()
 
     test = Path(args.test or git(Path.cwd(), "rev-parse", "--show-toplevel")).resolve()
@@ -184,17 +185,21 @@ def main():
         base, how = syncTest, f"since last sync ({syncHow})"
     rng = f"{base}..{to}"
 
-    print("# DrsXrTestProject -> DrsXrProject\n")
-    print(f"Test project: {test} @ {to[:7]}   DrsXrProject: {xr} @ {git(xr, 'rev-parse', '--short', 'HEAD')}")
-    print(f"Range: {rng}  ({how})")
-    for side, repo in (("Test project", test), ("DrsXrProject", xr)):
-        dirty = git(repo, "status", "--porcelain", "--ignore-submodules=dirty")
-        if dirty:
-            print(f"Note: {side} has uncommitted changes (ignored; only HEAD is compared):")
-            print("\n".join("  " + line for line in dirty.splitlines()))
     commits = short_log(test, rng)
-    print(f"\n## Test-project commits in range ({len(commits)})\n")
-    print("\n".join(f"- {c}" for c in commits) or "- none")
+    v = args.verbose
+    print(f"DrsXrTestProject {to[:7]} -> DrsXrProject {git(xr, 'rev-parse', '--short', 'HEAD')}"
+          f"{' + working tree' if args.worktree else ''}, {len(commits)} commits {how}")
+    if v:
+        print(f"Range: {rng}")
+        print("\n".join(f"  {c}" for c in commits))
+    for side, repo in (("the test project", test), ("DrsXrProject", xr)):
+        if side == "DrsXrProject" and args.worktree:
+            continue
+        dirty = git(repo, "status", "--porcelain", "--ignore-submodules=dirty").splitlines()
+        if dirty:
+            print(f"Uncommitted in {side}, ignored: {len(dirty)} file{'s' if len(dirty) != 1 else ''}")
+            if v:
+                print("\n".join("  " + line for line in dirty))
 
     testTree, xrTree = tree(test, to), (worktree_tree(xr) if args.worktree else tree(xr, "HEAD"))
     mapped = {}
@@ -208,16 +213,15 @@ def main():
     xrPaths = {p for p in xrTree if not skip_reason(p, rules)}
 
     # Submodule pointers.
-    print("\n## Submodule pointers\n")
+    pointers = []
     for xrPath, testPath in sorted(mapped.items()):
         if testTree[testPath][0] != "commit":
             continue
         tSha, xSha = testTree[testPath][1], xrTree.get(xrPath, (None, None))[1]
-        if tSha == xSha:
-            print(f"- {xrPath}: in step at {tSha[:7]}")
-        else:
-            state = ancestry(test / testPath, xSha, tSha) if xSha else "missing in DrsXrProject"
-            print(f"- {xrPath}: DrsXrProject {xSha[:7] if xSha else '-'} vs test {tSha[:7]} -> DrsXrProject is {state}")
+        if tSha != xSha:
+            state = ancestry(test / testPath, xSha, tSha) if xSha else "missing"
+            pointers.append(f"{xrPath} {state} ({xSha[:7] if xSha else '-'} -> {tSha[:7]})")
+    print("Pointers: " + ("; ".join(pointers) if pointers else "in step"))
 
     # Files.
     drift, eolOnly, staleRules = [], [], []
@@ -248,53 +252,49 @@ def main():
                                          f"DrsXrProject/{xrPath}", f"expected (from test {testPath})", lineterm="", n=1))
         drift.append((xrPath, testPath, diff))
 
-    print(f"\n## Drift ({len(drift)} files)\n")
-    if not drift:
-        print("None: every shared file matches once the expected differences are removed.\n")
+    print(f"Drift: {len(drift) or 'none'}")
     for xrPath, testPath, diff in drift:
         testCommits = short_log(test, rng, testPath)
         xrCommits = short_log(xr, f"{syncXr}..HEAD", xrPath)
         if testCommits and not xrCommits:
-            label = "CARRY: changed in the test project in range"
+            label = "CARRY"
         elif xrCommits and not testCommits:
-            label = "ASK: changed in DrsXrProject since the sync, not in the test project"
+            label = "ASK (changed in DrsXrProject only)"
         elif xrCommits and testCommits:
-            label = "ASK: changed on both sides"
+            label = "ASK (changed on both sides)"
         else:
-            label = "ASK: older drift, not changed in range on either side"
+            label = "ASK (older drift)"
         if any(p == xrPath for p, _ in staleRules):
-            label = "ASK: a rule for this file matched nothing, so this may be project identity text"
-        print(f"### {xrPath}\n\n{label}")
-        for c in testCommits:
-            print(f"- test: {c}")
-        for c in xrCommits:
-            print(f"- DrsXrProject: {c}")
-        print("\n```diff\n" + "\n".join(diff) + "\n```\n")
+            label = "ASK (a rule matched nothing: may be identity text)"
+        print(f"\n{label} {xrPath}")
+        if v or label != "CARRY":
+            for c in testCommits:
+                print(f"  test: {c}")
+            for c in xrCommits:
+                print(f"  DrsXrProject: {c}")
+        print("```diff\n" + "\n".join(diff[2:]) + "\n```")
 
     onlyTest = sorted(set(mapped) - set(xrTree))
     onlyXr = sorted(xrPaths - set(mapped))
-    print("## Files on one side only\n")
-    print("\n".join([f"- only in test: {p}" for p in onlyTest] + [f"- only in DrsXrProject: {p}" for p in onlyXr]) or "- none")
-
-    print("\n## Line endings only\n")
-    print("\n".join(f"- {e}" for e in eolOnly) or "- none")
-
-    print("\n## Rules that matched nothing (update rules.json or treat as drift)\n")
-    print("\n".join(f"- {p}: {r['kind']} ({r['why']})" for p, r in staleRules) or "- none")
+    if onlyTest:
+        print("Only in test: " + ", ".join(onlyTest))
+    if onlyXr:
+        print("Only in DrsXrProject: " + ", ".join(onlyXr))
+    if eolOnly:
+        print("Line endings only: " + ", ".join(eolOnly))
+    if staleRules:
+        print("Rules that matched nothing: " + "; ".join(f"{p} {r['kind']} ({r['why']})" for p, r in staleRules))
 
     changed = set(git(test, "diff", "--name-only", base, to).splitlines()) if commits else set()
-    print("\n## Skipped test-project changes in range\n")
-    lines = [f"- {p}: {why}" for p, why in skipped if p in changed]
-    print("\n".join(lines) or "- none")
-
+    skippedInRange = [(p, why) for p, why in skipped if p in changed]
     drifting = {d[1] for d in drift}
     inStep = sorted(p for p in mapped.values() if p in changed and p not in drifting)
-    print("\n## Shared files changed in range and already in step\n")
-    print("(Already carried over, or only expected differences changed.)")
-    print("\n".join(f"- {p}" for p in inStep) or "- none")
+    print(f"Changed in range: {len(inStep)} shared files in step, {len(skippedInRange)} skipped")
+    if v:
+        print("\n".join(f"  in step: {p}" for p in inStep))
+        print("\n".join(f"  skipped: {p} ({why})" for p, why in skippedInRange))
 
-    print(f"\nSuggested trailer for the DrsXrProject commit that takes this sync:\n{TRAILER}: DrsXrTestProject@{to[:7]}")
-    print("Put it in the PR description too: the squash merge makes that the commit message on main.")
+    print(f"Trailer, for the commit and the PR description: {TRAILER}: DrsXrTestProject@{to[:7]}")
 
 
 if __name__ == "__main__":
