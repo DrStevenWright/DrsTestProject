@@ -10,7 +10,8 @@
   "files": {
     "Config/DefaultEngine.ini": [
       {"kind": "replace", "test": "PackageName=com.drs.xrtest\n", "xr": "PackageName=com.drs.xr\n", "why": "Android package name"},
-      {"kind": "ignore", "regex": "(?m)^SecurityToken=.*\\n", "why": "per-project security token"}
+      {"kind": "ignore", "regex": "(?m)^SecurityToken=.*\\n", "why": "per-project security token"},
+      {"kind": "testOnly", "regex": "(?ms)^; Test and showroom map templates from DrsXrTestContent.*?(?=^\\[(?!/Script/UnrealEd\\.UnrealEdEngine\\])|\\Z)", "why": "New Level templates from the test content plugin"}
     ],
     "Config/DefaultGame.ini": [
       {"kind": "ignore", "regex": "(?m)^ProjectID=.*\\n", "why": "per-project ID"},

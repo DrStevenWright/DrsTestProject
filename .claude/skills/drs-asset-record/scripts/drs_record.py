@@ -12,10 +12,11 @@ SOURCED_CLASSES = (unreal.StaticMesh, unreal.SkeletalMesh, unreal.Texture, unrea
 EAL = unreal.EditorAssetLibrary
 
 
-def tag_folder(asset_name, info_path, material=False):
+def tag_folder(asset_name, info_path, material=False, sky=False):
     """Set Source, Author and Licence tags on every sourced asset in Props/<asset_name>.
 
-    With material=True the folder is the shared material's, Materials/<asset_name>.
+    With material=True the folder is the shared material's, Materials/<asset_name>; with
+    sky=True it is the sky's, Skies/<asset_name>.
     """
     with open(info_path, encoding="utf-8") as f:
         info = json.load(f)
@@ -26,7 +27,8 @@ def tag_folder(asset_name, info_path, material=False):
         "Licence": info["drs"]["licence"],
     }
     tagged = []
-    folder = f"{CONTENT_ROOT}/{'Materials' if material else 'Props'}/{asset_name}"
+    kind = "Materials" if material else "Skies" if sky else "Props"
+    folder = f"{CONTENT_ROOT}/{kind}/{asset_name}"
     for path in EAL.list_assets(folder, True, False):
         o = EAL.load_asset(path)
         if isinstance(o, SOURCED_CLASSES):

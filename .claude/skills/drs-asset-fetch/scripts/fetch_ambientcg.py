@@ -79,12 +79,14 @@ def find_assets_root(explicit):
 
 
 def choose_download(downloads, res):
-    """The JPG zip at the resolution, else the nearest lower, else any at that resolution."""
+    """The JPG zip at the resolution, else the nearest lower, else any at that resolution.
+
+    HDRIs are listed by resolution alone ("4K"), their zip holding the HDR itself."""
     order = ["8K", "4K", "2K", "1K"]
     for r in order[order.index(res):] if res in order else [res]:
-        for fmt in ("JPG", "PNG", "HDR", "EXR"):
+        for name in (f"{r}-JPG", f"{r}-PNG", f"{r}-HDR", f"{r}-EXR", r):
             for d in downloads:
-                if d["attributes"] == f"{r}-{fmt}":
+                if d["attributes"] == name:
                     return d
     raise SystemExit(f"no download at {res} or below: {[d['attributes'] for d in downloads]}")
 
