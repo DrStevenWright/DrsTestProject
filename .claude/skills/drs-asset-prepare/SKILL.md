@@ -23,8 +23,11 @@ import drs_prepare as d; importlib.reload(d)
 
 ## Layout and names
 
-- Each asset's own files go in `/DrsXrTestContent/Props/<Asset>/`, where `<Asset>` is the source's name in PascalCase (`wooden_table_02` → `WoodenTable02`).
-- Names use Epic's prefixes: `SM_<Asset>`, `MI_<Asset>`, `T_<Asset>_D`, `_N`, `_ARM`.
+The rules are under Layout and Tiling in `Plugins/DrsXrTestContent/CLAUDE.md`. In short:
+
+- Each asset's mesh goes in `/DrsXrTestContent/Props/<Asset>/`, where `<Asset>` is the source's name in PascalCase, without a number the source adds only to tell its own variants apart (`wooden_table_02` → `WoodenTable`). Keep the number if another asset here already has the name.
+- A material made for that object's own UVs goes there too, named for the object: `MI_<Asset>`, `T_<Asset>_D`, `_N`, `_ARM`.
+- A tiling material is shared: it goes in `/DrsXrTestContent/Materials/<Material>/`, named for the surface (`WoodFineBrown`), as `MI_<Material>` and `T_<Material>_D` and so on. Before importing one, check `Materials/` for a shared material that already fits.
 - Shared masters live in `/DrsXrTestContent/Materials/`. `M_Prop` takes `BaseColor`, `Normal` and `ARM` texture parameters (AO, roughness and metallic in R, G and B) and is one-sided. Use it for props with that texture set; a new kind of surface (glass, emissive, foliage) needs a new master, so ask first.
 
 ## Steps
@@ -37,6 +40,8 @@ import drs_prepare as d; importlib.reload(d)
    - Stretching stretches the texture along it too. Say so, and look at the result.
 4. **Textures:** `d.import_textures("<Asset>", base_color, normal, arm)` with the DirectX normal map (Poly Haven's `nor_dx`, ambientCG's `NormalDX`) and the ARM texture (ambientCG's is the packed `_ARM.png` Fetch made). It sets Normal compression on `_N`, Masks with sRGB off on `_ARM`, and caps them at 2K.
 5. **Material:** `d.make_instance("<Asset>", textures)` makes `MI_<Asset>` of `M_Prop` and puts it on every slot.
+   - For a shared material, pass `material="<Material>"` to both `import_textures` and `make_instance`, with `slots=[<slot names>]` and `tile_size=<metres>` on `make_instance`. The tile size is the one the source publishes (ambientCG's `dimensions` from Fetch, in cm); it sets `M_Prop`'s `TileSize`.
+   - An existing shared material needs only `make_instance` with `material` and `slots`: it reuses the instance and its textures.
 6. **Collision:**
    - Simple boxes, `d.set_box_collision("<Asset>", [((cx, cy, cz), (sx, sy, sz)), …])` in cm. Use one per solid part, found from `d.vertex_heights` and `d.footprints`.
    - Use convex hulls (`generate_convex_collisions` in the MCP StaticMeshTools) only for rounded shapes boxes fit badly.
@@ -51,7 +56,7 @@ import drs_prepare as d; importlib.reload(d)
 
 ## Placing it
 
-Only when the user names a map: spawn the mesh with `EditorActorSubsystem.spawn_actor_from_object`. Give it a `Drs<Asset>` label and Static mobility, keep it clear of what is there, and save the level. Report its location.
+Only when the user names a map: spawn the mesh with `EditorActorSubsystem.spawn_actor_from_object`. Give it a label that says what it is, with no brand prefix (`WorkTable`, not `DrsWorkTable`), and Static mobility, keep it clear of what is there, and save the level. Report its location.
 
 ## After a change to a step
 

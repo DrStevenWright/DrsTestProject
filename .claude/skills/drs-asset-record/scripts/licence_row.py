@@ -18,6 +18,8 @@ def main():
     parser.add_argument("asset")
     parser.add_argument("--licences")
     parser.add_argument("--assets", nargs="*", help="UE asset names; default SM_, T_ _D/_N/_ARM")
+    parser.add_argument("--material", action="store_true",
+                        help="a shared material: the folder is Materials/<Asset> and the default names are its textures")
     args = parser.parse_args()
 
     info = json.loads(pathlib.Path(args.info).read_text(encoding="utf-8"))
@@ -25,11 +27,17 @@ def main():
     project_root = pathlib.Path(__file__).resolve().parents[4]
     licences = pathlib.Path(args.licences) if args.licences else project_root / "Plugins/DrsXrTestContent/Licences.md"
 
-    names = args.assets or [f"SM_{args.asset}", f"T_{args.asset}_D", "_N", "_ARM"]
-    ue_assets = f"`Props/{args.asset}`: " + ", ".join(f"`{n}`" for n in names)
-    authors = ", ".join(info.get("authors", {}))
-    credit = "None needed" if drs["licence"] == "CC0" else f"\"{info.get('name')}\" by {authors}, {drs['source']}, {drs['licence']}"
-    row = f"| {ue_assets} | [{drs['source']}: {info.get('name')}]({drs['page']}) | {authors} | {drs['licence']} | {drs['downloaded']} | {credit} |"
+    if args.material:
+        folder, default = f"Materials/{args.asset}", [f"T_{args.asset}_D", "_N", "_ARM"]
+    else:
+        folder, default = f"Props/{args.asset}", [f"SM_{args.asset}", f"T_{args.asset}_D", "_N", "_ARM"]
+    names = args.assets or default
+    ue_assets = f"`{folder}`: " + ", ".join(f"`{n}`" for n in names)
+    # Poly Haven names its authors and the asset's "name"; ambientCG gives a "title" and no authors.
+    title = info.get("name") or info.get("title")
+    authors = ", ".join(info.get("authors", {})) or drs["source"]
+    credit = "None needed" if drs["licence"] == "CC0" else f"\"{title}\" by {authors}, {drs['source']}, {drs['licence']}"
+    row = f"| {ue_assets} | [{drs['source']}: {title}]({drs['page']}) | {authors} | {drs['licence']} | {drs['downloaded']} | {credit} |"
 
     lines = licences.read_text(encoding="utf-8").splitlines()
     kept = [l for l in lines if f"]({drs['page']})" not in l]

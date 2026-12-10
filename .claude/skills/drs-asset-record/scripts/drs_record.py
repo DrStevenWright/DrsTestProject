@@ -12,17 +12,22 @@ SOURCED_CLASSES = (unreal.StaticMesh, unreal.SkeletalMesh, unreal.Texture, unrea
 EAL = unreal.EditorAssetLibrary
 
 
-def tag_folder(asset_name, info_path):
-    """Set Source, Author and Licence tags on every sourced asset in Props/<asset_name>."""
+def tag_folder(asset_name, info_path, material=False):
+    """Set Source, Author and Licence tags on every sourced asset in Props/<asset_name>.
+
+    With material=True the folder is the shared material's, Materials/<asset_name>.
+    """
     with open(info_path, encoding="utf-8") as f:
         info = json.load(f)
     tags = {
         "Source": info["drs"]["page"],
-        "Author": ", ".join(info.get("authors", {})),
+        # ambientCG names no authors, so the source stands in.
+        "Author": ", ".join(info.get("authors", {})) or info["drs"]["source"],
         "Licence": info["drs"]["licence"],
     }
     tagged = []
-    for path in EAL.list_assets(f"{CONTENT_ROOT}/Props/{asset_name}", True, False):
+    folder = f"{CONTENT_ROOT}/{'Materials' if material else 'Props'}/{asset_name}"
+    for path in EAL.list_assets(folder, True, False):
         o = EAL.load_asset(path)
         if isinstance(o, SOURCED_CLASSES):
             for k, v in tags.items():
@@ -32,10 +37,16 @@ def tag_folder(asset_name, info_path):
     return tagged
 
 
-def mark_own(asset_path):
-    """Mark an asset made for this plugin, such as a mesh built in step 3."""
+def mark_own(asset_path, source=None):
+    """Mark an asset made for this plugin, such as a mesh built in step 3.
+
+    source says how it was made, such as "Generated: Geometry Script, build_work_table_ue.py".
+    """
     o = EAL.load_asset(asset_path)
     EAL.set_metadata_tag(o, "Licence", "Own (MIT)")
+    EAL.set_metadata_tag(o, "Author", "DrsXrTestContent")
+    if source:
+        EAL.set_metadata_tag(o, "Source", source)
     EAL.save_loaded_asset(o, False)
 
 
