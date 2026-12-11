@@ -78,9 +78,14 @@ def main():
         res, gltf = pick(files["gltf"], args.res, "gltf")
         wanted[f"{args.asset_id}_{res}.gltf"] = gltf
         wanted.update(gltf["include"])
-        _, nor_dx = pick(files.get("nor_dx", {}), res, "jpg")
-        if nor_dx:
-            wanted[f"textures/{args.asset_id}_nor_dx_{res}.jpg"] = nor_dx
+        # The glTF's own maps miss what Unreal needs: the DirectX normal, the packed ARM and, for
+        # foliage, the alpha mask. A model with several materials names each map by its part
+        # (leaves_nor_dx, pot_arm).
+        for key in files:
+            if key.lower().rsplit("_", 1)[-1] in ("dx", "arm", "alpha") or key in ("nor_dx", "arm", "Alpha"):
+                _, entry = pick(files[key], res, "jpg")
+                if entry:
+                    wanted[f"textures/{args.asset_id}_{key}_{res}.jpg"] = entry
     elif info["type"] == 1:
         for name in TEXTURE_MAPS:
             res, entry = pick(files.get(name, {}), args.res, "jpg")

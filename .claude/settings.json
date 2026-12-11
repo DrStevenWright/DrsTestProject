@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "unreal-mcp@drs-claude-tools": true
+  },
   "extraKnownMarketplaces": {
     "drs-claude-tools": {
       "source": {
@@ -6,8 +9,5 @@
         "repo": "DrStevenWright/DrsClaudeTools"
       }
     }
-  },
-  "enabledPlugins": {
-    "unreal-mcp@drs-claude-tools": true
   }
 }

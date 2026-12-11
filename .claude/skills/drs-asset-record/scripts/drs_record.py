@@ -15,6 +15,8 @@ EAL = unreal.EditorAssetLibrary
 def tag_folder(asset_name, info_path, material=False, sky=False):
     """Set Source, Author and Licence tags on every sourced asset in Props/<asset_name>.
 
+    For a prop, asset_name is "<Group>/<Asset>", such as "Plants/PottedPlant01".
+
     With material=True the folder is the shared material's, Materials/<asset_name>; with
     sky=True it is the sky's, Skies/<asset_name>.
     """

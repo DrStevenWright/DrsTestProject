@@ -24,7 +24,7 @@ python -I .claude/skills/drs-asset-fetch/scripts/fetch_polyhaven.py <asset id> [
 ```
 
 - Downloads 2K by default, so there is room to drop to 1K later without downloading again.
-- Models come as glTF, plus the DirectX normal map (`nor_dx`), since Unreal expects DirectX green. The glTF's own `nor_gl` map is unused.
+- Models come as glTF, plus the DirectX normal map (`nor_dx`), the packed ARM map and any alpha mask, since the glTF's own maps don't fit Unreal. A model with several materials names them by part (`leaves_nor_dx`, `pot_arm`, `leaves_alpha`). Where Poly Haven offers only `nor_gl` for a part, Prepare flips its green channel.
 - Checks every file against Poly Haven's md5, and skips files already present.
 - Saves the `/info` response as `info.json` beside the files, with a `drs` section (source, page, licence, download date) that drs-asset-record reads.
 - Prints the folder, the files, the authors, the polycount and the size in cm.
