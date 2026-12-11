@@ -7,13 +7,16 @@ Runs inside Unreal Editor's Python. Load it with:
     sys.path.append("<project>/.claude/skills/drs-asset-prepare/scripts")
     import drs_prepare; importlib.reload(drs_prepare)
 
-Every function works on one asset folder, /DrsXrTestContent/Props/<Asset>, and
-leaves its assets saved.
+Every function works on one asset folder, /DrsXrTestContent/Props/<Group>/<Asset>, and
+leaves its assets saved. asset_name is "<Group>/<Asset>", such as "Plants/PottedPlant01"; the
+assets are named for the last part (SM_PottedPlant01).
 """
 import unreal
 
 CONTENT_ROOT = "/DrsXrTestContent"
 MASTER_PATH = CONTENT_ROOT + "/Materials/M_Prop"
+# Masked and two-sided, with an Opacity texture parameter: leaves and other cut-out cards.
+FOLIAGE_MASTER_PATH = CONTENT_ROOT + "/Materials/M_Foliage"
 LOD_TRIANGLE_THRESHOLD = 2000  # Below this, LODs gain nothing.
 QUEST_TEXTURE_MAX = 2048
 
@@ -21,8 +24,19 @@ EAL = unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
 
 
+PROP_GROUPS = ("Plants", "Tables", "Environment", "Decor")
+
+
 def asset_folder(asset_name):
+    group = asset_name.split("/")[0]
+    if "/" not in asset_name or group not in PROP_GROUPS:
+        raise ValueError(f"{asset_name!r}: name the group, one of {PROP_GROUPS}, as in 'Plants/PottedPlant01'")
     return f"{CONTENT_ROOT}/Props/{asset_name}"
+
+
+def short_name(asset_name):
+    """The asset's own name, without its group: 'Plants/PottedPlant01' -> 'PottedPlant01'."""
+    return asset_name.split("/")[-1]
 
 
 def _import(tasks):
@@ -54,7 +68,7 @@ def import_mesh(source_file, asset_name):
     meshes = [p for p in task.imported_object_paths if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
     if len(meshes) != 1:
         raise RuntimeError(f"expected one static mesh, got {meshes}; combine the meshes in the source first")
-    sm_path = f"{folder}/SM_{asset_name}"
+    sm_path = f"{folder}/SM_{short_name(asset_name)}"
     imported_mesh = meshes[0].split(".")[0]
     if EAL.does_asset_exist(sm_path):
         EAL.delete_asset(sm_path)
@@ -80,7 +94,7 @@ def _set_nanite(sm, enabled):
 
 
 def load_mesh(asset_name):
-    return unreal.load_asset(f"{asset_folder(asset_name)}/SM_{asset_name}")
+    return unreal.load_asset(f"{asset_folder(asset_name)}/SM_{short_name(asset_name)}")
 
 
 def vertex_heights(asset_name, places=1):
@@ -149,20 +163,26 @@ def material_folder(material_name):
 
 def _home(asset_name, material):
     """(folder, name) for a material's assets: a shared material's own folder, or the object's."""
-    return (material_folder(material), material) if material else (asset_folder(asset_name), asset_name)
+    return (material_folder(material), material) if material else (asset_folder(asset_name), short_name(asset_name))
 
 
-def import_textures(asset_name, base_color=None, normal=None, arm=None, material=None):
-    """Import T_<name>_D, _N and _ARM with the settings Quest needs. Pass the files that exist.
+def import_textures(asset_name, base_color=None, normal=None, arm=None, material=None,
+                    part=None, opacity=None, flip_green=False):
+    """Import T_<name>_D, _N and _ARM (and _O) with the settings Quest needs. Pass the files that exist.
 
     The normal map must use DirectX green. ARM packs ambient occlusion, roughness and metallic
     into R, G and B, so it is linear with Masks compression. For a shared, tiling material,
     pass material, named for the surface (such as "WoodFineBrown"): the textures then go in
     Materials/<material>/ as T_<material>_D and so on. Without it they are the object's own,
-    in Props/<asset>/ as T_<asset>_D.
+    in Props/<group>/<asset>/ as T_<asset>_D.
+
+    part names one material of a model with several (such as "Leaves"): T_<asset><part>_D.
+    opacity is a cut-out mask (_O, linear, Masks compression) for M_Foliage. flip_green turns an
+    OpenGL normal map into DirectX, for a source that publishes only that.
     """
     folder, name = _home(asset_name, material)
-    spec = [("_D", base_color), ("_N", normal), ("_ARM", arm)]
+    name += part or ""
+    spec = [("_D", base_color), ("_N", normal), ("_ARM", arm), ("_O", opacity)]
     _import([_task(f, folder, f"T_{name}{s}") for s, f in spec if f])
     out = {}
     for suffix, f in spec:
@@ -172,8 +192,8 @@ def import_textures(asset_name, base_color=None, normal=None, arm=None, material
         if suffix == "_N":
             t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
             t.set_editor_property("srgb", False)
-            t.set_editor_property("flip_green_channel", False)
-        elif suffix == "_ARM":
+            t.set_editor_property("flip_green_channel", flip_green)
+        elif suffix in ("_ARM", "_O"):
             t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_MASKS)
             t.set_editor_property("srgb", False)
         t.set_editor_property("max_texture_size", QUEST_TEXTURE_MAX)
@@ -182,24 +202,29 @@ def import_textures(asset_name, base_color=None, normal=None, arm=None, material
     return out
 
 
-def ensure_master():
-    """The shared master for props, M_Prop: BaseColor, Normal and ARM texture parameters, one-sided."""
-    if EAL.does_asset_exist(MASTER_PATH):
-        return unreal.load_asset(MASTER_PATH)
+def ensure_master(path=MASTER_PATH):
+    """A shared master: M_Prop (BaseColor, Normal and ARM texture parameters, one-sided) by default."""
+    if EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
     raise RuntimeError(
-        f"{MASTER_PATH} is missing. It was made by hand for the pilot; restore it from git "
+        f"{path} is missing. It was made by hand; restore it from git "
         "rather than rebuilding it, so instances keep their parent.")
 
 
-def make_instance(asset_name, textures, material=None, slots=None, tile_size=None):
+def make_instance(asset_name, textures, material=None, slots=None, tile_size=None, part=None,
+                  master=MASTER_PATH):
     """An instance of M_Prop with the textures, assigned to the mesh's slots.
 
     Without material it is MI_<asset>, the object's own, on every slot. With material it is the
     shared MI_<material> in Materials/<material>/, on the named slots (all if none are named).
     tile_size is the real-world size of one texture tile in metres, as the source publishes it;
     it sets M_Prop's TileSize, for meshes with 1 UV unit per metre.
+
+    part makes MI_<asset><part> for one material of a model with several; pass its slots too.
+    master is the parent: FOLIAGE_MASTER_PATH for cut-out leaves, which also takes "_O".
     """
     folder, base = _home(asset_name, material)
+    base += part or ""
     name = f"MI_{base}"
     path = f"{folder}/{name}"
     if EAL.does_asset_exist(path):
@@ -207,8 +232,8 @@ def make_instance(asset_name, textures, material=None, slots=None, tile_size=Non
     else:
         mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
             name, folder, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-    MEL.set_material_instance_parent(mi, ensure_master())
-    for param, suffix in (("BaseColor", "_D"), ("Normal", "_N"), ("ARM", "_ARM")):
+    MEL.set_material_instance_parent(mi, ensure_master(master))
+    for param, suffix in (("BaseColor", "_D"), ("Normal", "_N"), ("ARM", "_ARM"), ("Opacity", "_O")):
         if suffix in textures:
             MEL.set_material_instance_texture_parameter_value(mi, param, textures[suffix])
     if tile_size:
@@ -226,6 +251,38 @@ def make_instance(asset_name, textures, material=None, slots=None, tile_size=Non
             sm.set_material(i, mi)
     EAL.save_loaded_asset(sm, False)
     return mi
+
+
+def generate_lightmap(asset_name, resolution=64):
+    """Generate lightmap UVs in channel 1, for a source without them, and set the resolution.
+
+    Foliage needs this: the volumetric lightmap alone leaves it too dark in a baked room.
+    """
+    sm = load_mesh(asset_name)
+    subsystem = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    for lod in range(sm.get_num_lods()):
+        build = subsystem.get_lod_build_settings(sm, lod)
+        build.generate_lightmap_u_vs = True
+        build.src_lightmap_index = 0
+        build.dst_lightmap_index = 1
+        build.min_lightmap_resolution = resolution
+        subsystem.set_lod_build_settings(sm, lod, build)
+    sm.set_editor_property("light_map_coordinate_index", 1)
+    sm.set_editor_property("light_map_resolution", resolution)
+    EAL.save_loaded_asset(sm, False)
+
+
+def rename_slots(asset_name, names):
+    """Rename material slots by the part they cover, from {old name: new name}."""
+    sm = load_mesh(asset_name)
+    slots = [(str(m.material_slot_name), m.material_interface) for m in sm.static_materials]
+    missing = [old for old in names if old not in [n for n, _ in slots]]
+    if missing:
+        raise RuntimeError(f"no material slots {missing}; the mesh has {[n for n, _ in slots]}")
+    sm.set_editor_property("static_materials", [
+        unreal.StaticMaterial(material_interface=mat, material_slot_name=names.get(n, n)) for n, mat in slots])
+    EAL.save_loaded_asset(sm, False)
+    return [names.get(n, n) for n, _ in slots]
 
 
 SKY_MASTER_PATH = CONTENT_ROOT + "/Materials/M_Sky"

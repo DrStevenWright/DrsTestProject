@@ -34,7 +34,9 @@ def main():
     elif args.material:
         folder, default = f"Materials/{args.asset}", [f"T_{args.asset}_D", "_N", "_ARM"]
     else:
-        folder, default = f"Props/{args.asset}", [f"SM_{args.asset}", f"T_{args.asset}_D", "_N", "_ARM"]
+        # A prop is "<Group>/<Asset>"; its assets are named for the last part.
+        short = args.asset.split("/")[-1]
+        folder, default = f"Props/{args.asset}", [f"SM_{short}", f"T_{short}_D", "_N", "_ARM"]
     names = args.assets or default
     ue_assets = f"`{folder}`: " + ", ".join(f"`{n}`" for n in names)
     # Poly Haven names its authors and the asset's "name"; ambientCG gives a "title" and no authors.

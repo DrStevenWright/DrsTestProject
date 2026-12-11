@@ -25,15 +25,17 @@ import drs_prepare as d; importlib.reload(d)
 
 The rules are under Layout and Tiling in `Plugins/DrsXrTestContent/CLAUDE.md`. In short:
 
-- Each asset's mesh goes in `/DrsXrTestContent/Props/<Asset>/`, where `<Asset>` is the source's name in PascalCase, without a number the source adds only to tell its own variants apart (`wooden_table_02` → `WoodenTable`). Keep the number if another asset here already has the name.
+- Each asset's mesh goes in `/DrsXrTestContent/Props/<Group>/<Asset>/`, in one of the groups the plugin's `CLAUDE.md` lists, where `<Asset>` is the source's name in PascalCase, without a number the source adds only to tell its own variants apart (`wooden_table_02` → `WoodenTable`). Keep the number if another asset here already has the name.
 - A material made for that object's own UVs goes there too, named for the object: `MI_<Asset>`, `T_<Asset>_D`, `_N`, `_ARM`.
 - A tiling material is shared: it goes in `/DrsXrTestContent/Materials/<Material>/`, named for the surface (`WoodFineBrown`), as `MI_<Material>` and `T_<Material>_D` and so on. Before importing one, check `Materials/` for a shared material that already fits.
-- Shared masters live in `/DrsXrTestContent/Materials/`. `M_Prop` takes `BaseColor`, `Normal` and `ARM` texture parameters (AO, roughness and metallic in R, G and B) and is one-sided. Use it for props with that texture set; a new kind of surface (glass, emissive, foliage) needs a new master, so ask first.
+- Shared masters live in `/DrsXrTestContent/Materials/`. `M_Prop` takes `BaseColor`, `Normal` and `ARM` texture parameters (AO, roughness and metallic in R, G and B) and is one-sided. Use it for props with that texture set. `M_Foliage` is the same plus an `Opacity` texture, masked and two-sided, for leaves. A new kind of surface (glass, emissive) needs a new master, so ask first.
 - A sky goes in `/DrsXrTestContent/Skies/<Sky>/`, named for what it shows (`CountrysideDay`), as `T_<Sky>_Cube` and `MI_<Sky>` of `M_Sky`, the unlit sky master (`Cubemap`, `Rotation` in turns about Z, `Intensity`, and `HighlightStart`, where highlights start to fade to white on Quest, whose display without HDR would otherwise clip them).
 
 ## Steps
 
-1. **Import:** `d.import_mesh(<glTF or FBX>, "<Asset>")`. It drops Interchange's own material and textures and turns Nanite off. A file with several meshes is refused; ask before combining them.
+Every call below takes the asset as `"<Group>/<Asset>"` (such as `"Plants/PottedPlant01"`); the assets are named for `<Asset>` alone.
+
+1. **Import:** `d.import_mesh(<glTF or FBX>, "<Group>/<Asset>")`. It drops Interchange's own material and textures and turns Nanite off. A file with several meshes is refused; ask before combining them.
 2. **Check the size:** `d.bounds("<Asset>")` against the `dimensions_cm` Fetch printed. A mismatch of 10× or 100× is a unit error in the import.
 3. **Adapt to the brief:** a size the brief asks for, such as a table's standing height of about 95 cm.
    - Use `d.vertex_heights` to find where parts start and end, then `d.raise_above(<Asset>, above_cm, by_cm)` to stretch the parts that cross a height. This keeps the top's proportions, unlike scaling.
@@ -43,15 +45,18 @@ The rules are under Layout and Tiling in `Plugins/DrsXrTestContent/CLAUDE.md`. I
 5. **Material:** `d.make_instance("<Asset>", textures)` makes `MI_<Asset>` of `M_Prop` and puts it on every slot.
    - For a shared material, pass `material="<Material>"` to both `import_textures` and `make_instance`, with `slots=[<slot names>]` and `tile_size=<metres>` on `make_instance`. The tile size is the one the source publishes (ambientCG's `dimensions` from Fetch, in cm); it sets `M_Prop`'s `TileSize`.
    - An existing shared material needs only `make_instance` with `material` and `slots`: it reuses the instance and its textures.
+   - A model with several materials (a plant's pot and leaves): name the slots by part with `d.rename_slots`, then pass `part="<Part>"` to both calls and `slots=["<Part>"]` to `make_instance`. Leaves add `opacity=<alpha map>` to `import_textures` and `master=d.FOLIAGE_MASTER_PATH` to `make_instance`; an OpenGL-only normal map adds `flip_green=True`.
+   - A source in several pieces, or with several variants side by side, is joined first in Blender with `DrsAssets/Meshes/PolyHaven/combine_plant_blender.py`, into a new `.glb` beside the download.
 6. **Collision:**
    - Simple boxes, `d.set_box_collision("<Asset>", [((cx, cy, cz), (sx, sy, sz)), …])` in cm. Use one per solid part, found from `d.vertex_heights` and `d.footprints`.
    - Use convex hulls (`generate_convex_collisions` in the MCP StaticMeshTools) only for rounded shapes boxes fit badly.
    - The hands pass through static meshes, so collision is for pushed objects landing and bouncing, and for traces such as the laser.
-7. **LODs:** only when `report` says `lods_needed` (2,000 triangles or more). Then use `generate_lods` in the MCP StaticMeshTools, for example `[0.5, 0.25]`.
-8. **Budget check:** `d.report("<Asset>")` gives the size, triangles, LODs, material slots, Nanite, collision shapes and textures.
+7. **Lightmap:** a source without lightmap UVs (most foliage) gets `d.generate_lightmap("<Asset>", 64)`. Lighting it from the volumetric lightmap alone leaves it too dark.
+8. **LODs:** only when `report` says `lods_needed` (2,000 triangles or more). Then use `generate_lods` in the MCP StaticMeshTools, for example `[0.5, 0.25]`.
+9. **Budget check:** `d.report("<Asset>")` gives the size, triangles, LODs, material slots, Nanite, collision shapes and textures.
    - Compare them with the plugin's budget (`Plugins/DrsXrTestContent/CLAUDE.md`).
    - Flag anything over it, but don't simplify unasked: that is the user's call.
-9. **Show it:** take a thumbnail with `CaptureAssetImage` from the MCP EditorAppToolset.
+10. **Show it:** take a thumbnail with `CaptureAssetImage` from the MCP EditorAppToolset.
    - The image comes back as base64 in a saved result file. Decode it to a PNG in the scratchpad, look at it, and tell the user what it shows.
    - Ask the user to approve the asset before Record.
 

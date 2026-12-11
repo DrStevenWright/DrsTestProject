@@ -10,7 +10,7 @@ Every third-party asset in DrsXrTestContent has its licence recorded in two plac
 1. **Licences.md row** (run from the project root):
 
    ```
-   python -I .claude/skills/drs-asset-record/scripts/licence_row.py <DrsAssets folder>/info.json <Asset> [--assets SM_X T_X_D …]
+   python -I .claude/skills/drs-asset-record/scripts/licence_row.py <DrsAssets folder>/info.json <Group>/<Asset> [--assets SM_X T_X_D …]
    ```
 
    It adds one row per source asset, or replaces the row with the same source page. `--assets` lists the UE assets made from it; by default these are `SM_<Asset>` and its `_D`, `_N` and `_ARM` textures. CC-BY gets a credit line; CC0 needs none.
@@ -19,10 +19,10 @@ Every third-party asset in DrsXrTestContent has its licence recorded in two plac
 2. **Metadata tags**, in the open editor through `mcp__rider__ue_execute_python`. Load [`scripts/drs_record.py`](scripts/drs_record.py) the way drs-asset-prepare loads its module (with `sys.dont_write_bytecode = True`, so no `__pycache__` lands in the repo), then:
 
    ```python
-   r.tag_folder("<Asset>", "<DrsAssets folder>/info.json")
+   r.tag_folder("<Group>/<Asset>", "<DrsAssets folder>/info.json")
    ```
 
-   It tags the meshes, textures and sounds in `Props/<Asset>/`, in `Materials/<Material>/` with `material=True`, or in `Skies/<Sky>/` with `sky=True`. Materials and instances are made here, so they get no tags.
+   It tags the meshes, textures and sounds in `Props/<Group>/<Asset>/`, in `Materials/<Material>/` with `material=True`, or in `Skies/<Sky>/` with `sky=True`. Materials and instances are made here, so they get no tags.
 
 3. **Generated assets** have no row. Mark each with `r.mark_own(<path>, "Generated: <tool> (route <n>), <script name>, <its DrsAssets folder>")`, which tags it `Own (MIT)` with that source. In a string sent through `ue_execute_python`, build the script's file name in pieces (`"name" + ".py"`): the runner takes text containing `.py ` as a file to run.
 
