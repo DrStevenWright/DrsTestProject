@@ -11,8 +11,8 @@
     "Config/DefaultEngine.ini": [
       {"kind": "replace", "test": "PackageName=com.drs.xrtest\n", "xr": "PackageName=com.drs.xr\n", "why": "Android package name"},
       {"kind": "ignore", "regex": "(?m)^SecurityToken=.*\\n", "why": "per-project security token"},
-      {"kind": "replace", "test": "GameDefaultMap=/DrsXrTestContent/Maps/DrsXrShowroom_Template_Closed.DrsXrShowroom_Template_Closed\n", "xr": "GameDefaultMap=/Game/Maps/DrsDefaultMap.DrsDefaultMap\n", "why": "default map: the test project starts in the closed showroom from DrsXrTestContent"},
-      {"kind": "replace", "test": "EditorStartupMap=/DrsXrTestContent/Maps/DrsXrShowroom_Template_Closed.DrsXrShowroom_Template_Closed\n", "xr": "EditorStartupMap=/Game/Maps/DrsDefaultMap.DrsDefaultMap\n", "why": "editor startup map, as above"},
+      {"kind": "replace", "test": "GameDefaultMap=/DrsXrTestContent/Maps/DrsXrShowroom_Office.DrsXrShowroom_Office\n", "xr": "GameDefaultMap=/Game/Maps/DrsDefaultMap.DrsDefaultMap\n", "why": "default map: the test project starts in the office showroom from DrsXrTestContent"},
+      {"kind": "replace", "test": "EditorStartupMap=/DrsXrTestContent/Maps/DrsXrShowroom_Office.DrsXrShowroom_Office\n", "xr": "EditorStartupMap=/Game/Maps/DrsDefaultMap.DrsDefaultMap\n", "why": "editor startup map, as above"},
       {"kind": "testOnly", "regex": "(?ms)^; Test and showroom map templates from DrsXrTestContent.*?(?=^\\[(?!/Script/UnrealEd\\.UnrealEdEngine\\])|\\Z)", "why": "New Level templates from the test content plugin"}
     ],
     "Config/DefaultGame.ini": [
