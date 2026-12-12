@@ -12,3 +12,7 @@
 [submodule "Plugins/DrsXrTestContent"]
 	path = Plugins/DrsXrTestContent
 	url = https://github.com/DrStevenWright/DrsXrTestContent.git
+[submodule "Plugins/PICOOpenXR"]
+	path = Plugins/PICOOpenXR
+	url = https://github.com/DrStevenWright/PICOOpenXR.git
+	branch = drs
