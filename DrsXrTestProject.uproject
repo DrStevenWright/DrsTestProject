@@ -21,6 +21,11 @@
 			"Optional": true
 		},
 		{
+			"Name": "PICOOpenXR",
+			"Enabled": false,
+			"Optional": true
+		},
+		{
 			"Name": "ModelContextProtocol",
 			"Enabled": true
 		},
